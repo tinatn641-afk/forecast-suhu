@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Peramalan Suhu - Moving Average</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #007bff;
+      --accent: #ffa726;
+      --background: #f0f7ff;
+      --text-dark: #333;
+      --text-light: #555;
+    }
+
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: var(--background);
+      color: var(--text-dark);
+      margin: 0;
+      padding: 20px;
+    }
+
+    h1 {
+      text-align: center;
+      color: var(--primary);
+      font-size: 26px;
+      letter-spacing: 0.5px;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+    }
+
+    p {
+      text-align: center;
+      color: var(--text-light);
+      font-size: 15px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+      background: #fff;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+
+    th, td {
+      border-bottom: 1px solid #ddd;
+      padding: 10px;
+      text-align: center;
+    }
+
+    th {
+      background: var(--primary);
+      color: white;
+      text-transform: uppercase;
+      font-size: 14px;
+    }
+
+    td input {
+      width: 80px;
+      padding: 6px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      text-align: center;
+      transition: 0.2s;
+    }
+
+    td input:focus {
+      border-color: var(--accent);
+      outline: none;
+      box-shadow: 0 0 5px rgba(255,167,38,0.5);
+    }
+
+    label {
+      display: inline-block;
+      margin-top: 15px;
+      font-weight: bold;
+      color: var(--text-dark);
+    }
+
+    select {
+      margin-left: 8px;
+      padding: 5px 8px;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+
+    button {
+      margin: 10px 6px;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      color: white;
+      transition: background 0.3s, transform 0.2s;
+    }
+
+    button:hover {
+      transform: translateY(-2px);
+    }
+
+    button:nth-of-type(1) { background: var(--primary); }
+    button:nth-of-type(2) { background: #43a047; }
+    button:nth-of-type(3) { background: var(--accent); }
+
+    #result {
+      margin-top: 25px;
+      background: #fff;
+      padding: 15px 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      text-align: center;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.6s ease;
+    }
+
+    #result.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    #result h3 {
+      color: var(--primary);
+      margin-bottom: 8px;
+    }
+
+    #result p b {
+      color: var(--accent);
+      font-size: 18px;
+    }
+
+    #chartContainer {
+      max-width: 600px;
+      margin: 30px auto;
+      background: #fff;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      padding: 20px;
+    }
+
+    canvas {
+      width: 100% !important;
+      height: 320px !important;
+    }
+
+    footer {
+      margin-top: 40px;
+      text-align: center;
+      color: var(--text-light);
+      font-size: 14px;
+      padding: 15px 0;
+      border-top: 1px solid #ddd;
+    }
+
+    * {
+      transition: all 0.2s ease-in-out;
+    }
+
+    @media (max-width: 600px) {
+      table, th, td {
+        font-size: 13px;
+      }
+      button {
+        width: 100%;
+        margin: 5px 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Peramalan Suhu Harian (Moving Average)</h1>
+
+  <p>Masukkan data suhu beberapa hari terakhir (dalam °C):</p>
+
+  <table id="dataTable">
+    <tr>
+      <th>Hari</th>
+      <th>Suhu (°C)</th>
+    </tr>
+    <tr><td>1</td><td><input type="number" value="30" /></td></tr>
+    <tr><td>2</td><td><input type="number" value="31" /></td></tr>
+    <tr><td>3</td><td><input type="number" value="29" /></td></tr>
+    <tr><td>4</td><td><input type="number" value="32" /></td></tr>
+  </table>
+
+  <label for="periode">Pilih periode MA: </label>
+  <select id="periode">
+    <option value="2">2 Hari (MA2)</option>
+    <option value="3" selected>3 Hari (MA3)</option>
+    <option value="4">4 Hari (MA4)</option>
+  </select>
+
+  <br>
+  <button onclick="forecast()">Hitung Peramalan</button>
+  <button onclick="addRow()">Tambah Hari</button>
+  <button onclick="downloadExcel()">Download Excel</button>
+
+  <div id="result"></div>
+
+  <div id="chartContainer">
+    <canvas id="forecastChart"></canvas>
+  </div>
+
+  <footer>
+    Developed by <strong>Angga</strong> — Universitas Pelita Bangsa
+  </footer>
+
+  <script>
+    let chart;
+    let lastForecast = null;
+
+    function addRow() {
+      const table = document.getElementById("dataTable");
+      const rowCount = table.rows.length;
+      const row = table.insertRow(rowCount);
+      const cell1 = row.insertCell(0);
+      const cell2 = row.insertCell(1);
+      cell1.textContent = rowCount;
+      cell2.innerHTML = `<input type="number" value="">`;
+    }
+
+    function forecast() {
+      const rows = document.querySelectorAll("#dataTable input");
+      const data = Array.from(rows).map(input => parseFloat(input.value)).filter(v => !isNaN(v));
+      const n = parseInt(document.getElementById("periode").value);
+      const resultDiv = document.getElementById("result");
+
+      if (data.length < n) {
+        resultDiv.innerHTML = "<p style='color:red'>Data suhu kurang untuk periode MA ini.</p>";
+        resultDiv.classList.add('show');
+        return;
+      }
+
+      let total = 0;
+      for (let i = data.length - n; i < data.length; i++) {
+        total += data[i];
+      }
+
+      const nextForecast = (total / n).toFixed(2);
+      lastForecast = nextForecast;
+
+      resultDiv.innerHTML = `
+        <h3>Hasil Peramalan:</h3>
+        <p><b>Suhu Hari Berikutnya (MA${n}) = ${nextForecast}°C</b></p>
+        <p>Berdasarkan rata-rata ${n} hari terakhir.</p>
+      `;
+      resultDiv.classList.add('show');
+
+      const forecastData = [...data, parseFloat(nextForecast)];
+      const labels = data.map((_, i) => "Hari " + (i + 1));
+      labels.push("Hari " + (data.length + 1) + " (Ramal)");
+
+      const ctx = document.getElementById("forecastChart").getContext("2d");
+      if (chart) chart.destroy();
+
+      chart = new Chart(ctx, {
+        type: "line",
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: "Suhu Aktual (°C)",
+              data: data,
+              borderColor: "blue",
+              borderWidth: 2,
+              fill: false,
+              tension: 0.2,
+              pointRadius: 4,
+              pointBackgroundColor: "blue"
+            },
+            {
+              label: "Peramalan (MA" + n + ")",
+              data: forecastData,
+              borderColor: "red",
+              borderWidth: 2,
+              borderDash: [5, 5],
+              fill: false,
+              tension: 0.2,
+              pointRadius: 4,
+              pointBackgroundColor: "red"
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          scales: {
+            y: {
+              title: { display: true, text: "Suhu (°C)" }
+            },
+            x: {
+              title: { display: true, text: "Hari" }
+            }
+          }
+        }
+      });
+    }
+
+    function downloadExcel() {
+      const rows = document.querySelectorAll("#dataTable input");
+      const data = Array.from(rows).map((input, i) => ({
+        Hari: i + 1,
+        Suhu: parseFloat(input.value) || ""
+      }));
+
+      if (lastForecast) {
+        data.push({
+          Hari: data.length + 1 + " (Ramal)",
+          Suhu: lastForecast
+        });
+      }
+
+      const ws = XLSX.utils.json_to_sheet(data);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Peramalan Suhu");
+      XLSX.writeFile(wb, "Peramalan_Suhu.xlsx");
+    }
+  </script>
+
+</body>
+</html>
